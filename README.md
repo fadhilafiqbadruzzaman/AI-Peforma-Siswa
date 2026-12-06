@@ -1,69 +1,160 @@
-# Klasifikasi Performa Akademik Siswa (POC)
+# Klasifikasi Performa Akademik Siswa (`GNB`, `Random Forest`, `XGBoost`)
 
-Proyek ini berisi eksperimen klasifikasi performa akademik siswa sekolah menengah (`GradeClass`) menggunakan dataset `Student_performance_data _.csv` (2.392 baris, 15 kolom). Model yang dibandingkan adalah **Gaussian Naive Bayes (GNB)**, **Random Forest**, dan **XGBoost**, lengkap dengan pengujian prototipe *Early Warning System* (EWS) berbasis 4 fitur perilaku belajar.
+Project mata kuliah **Kecerdasan Buatan** untuk membandingkan tiga algoritma — **Gaussian Naive Bayes (GNB)**, **Random Forest (RF)**, dan **XGBoost** — dalam memprediksi kategori nilai akhir siswa (`GradeClass`: A sampai F) dari dataset `Student_performance_data _.csv`. Selain notebook eksperimen, saya juga bikin aplikasi demo Streamlit supaya modelnya bisa langsung dicoba lewat form input, termasuk mode *Early Warning System* (EWS) yang cuma butuh 4 fitur.
 
-## Ringkasan Dataset & Temuan EDA
+Repo ini dibagi jadi dua bagian utama:
 
-- **Ukuran dan kualitas data:** 2.392 siswa dengan 15 kolom (`0` missing values, `0` baris duplikat, dan `0` outlier IQR pada fitur numerik).
-- **Ketimpangan kelas (`GradeClass`):** kelas `4 (F)` mendominasi sebanyak **1.211 siswa (50,63%)**, sementara kelas `0 (A)` hanya **107 siswa (4,47%)** atau sekitar 11,3 : 1. Karena ketimpangan ini, metrik evaluasi utama yang dipakai adalah **Macro F1-Score**, bukan sekadar Accuracy.
-- **Alasan `StudentID` dan `GPA` dikeluarkan:** `StudentID` hanya berfungsi sebagai penanda unik. Sementara itu, `GPA` berkorelasi sangat kuat terhadap `GradeClass` (Pearson `-0,7828`, Spearman `-0,8226`) dan menjadi dasar aturan pembagian kelas pada **92,98% data (2.224 baris)**. Memasukkan `GPA` akan memicu *target leakage* karena `GPA` merupakan nilai akhir yang membentuk label target. Di sisi lain, terdapat **7,02% data (168 baris)** yang labelnya menyimpang dari aturan ambang `GPA` (*label noise*), yang menjadi batas wajar performa model saat memprediksi tanpa `GPA`.
+- **Notebook** ([eksperimen_ai.ipynb](eksperimen_ai.ipynb)): tempat saya eksplorasi data (EDA), uji skenario preprocessing, bandingin teknik penanganan data timpang, tuning hyperparameter, analisis error, sampai simulasi EWS.
+- **Aplikasi demo** ([app.py](app.py)): web app Streamlit buat nyoba prediksi ketiga model sekaligus secara interaktif.
 
-![Distribusi Kelas Target GradeClass](distribusi_gradeclass.png)
+## Demo Aplikasi
 
-## Desain Eksperimen
+Di [app.py](app.py), ada dua mode yang bisa dicoba:
 
-Data dibagi menjadi **80% data latih (1.913 siswa)** dan **20% data uji (479 siswa)** menggunakan `train_test_split` dengan `stratify=y` dan `random_state=42`.
+1. **Skenario 1 (12 Fitur Lengkap):** isi profil siswa (atau klik tombol profil contoh biar cepat), nanti keluar prediksi `GradeClass`, status EWS (`AMAN`, `PANTAU`, atau `INTERVENSI SEGERA`), probabilitas kelas `F`, dan grafik distribusi probabilitas dari GNB, Random Forest, dan XGBoost secara berdampingan.
+2. **Skenario 2 (EWS 4 Fitur):** cuma pakai `StudyTimeWeekly`, `Absences`, `Tutoring`, dan `ParentalSupport` buat deteksi dini siswa berisiko.
 
-Untuk mencegah *data leakage* selama validasi silang (`StratifiedKFold` 5-fold via `GridSearchCV` dengan `scoring='f1_macro'`), seluruh proses preprocessing (`ColumnTransformer`), pembobotan kelas, maupun resampling dibungkus di dalam `LeakFreeExperimentClassifier` agar selalu di-fit hanya pada training fold:
+Cara jalankannya ada di bagian [Cara Menjalankan → Aplikasi demo](#aplikasi-demo).
 
-1. **Skenario 1 — Eksperimen Utama (12 Fitur)**  
-   Menggunakan seluruh fitur demografi, kebiasaan belajar, dukungan orang tua, dan aktivitas ekstrakurikuler (tanpa `StudentID` dan `GPA`). Fitur nominal `Ethnicity` di-encode dengan `OneHotEncoder(drop='first')`, sedangkan `StandardScaler` diterapkan khusus pada pipeline GNB dan SMOTE. Pada skenario ini diuji 4 skema penanganan imbalance:
-   - **Baseline** (tanpa penyeimbangan)
-   - **Class Weighting** (`class_weight='balanced'` untuk Random Forest, `compute_sample_weight('balanced')` untuk GNB & XGBoost)
-   - **Random Oversampling (ROS)**
-   - **SMOTE** (*k-Nearest Neighbors*, `k=5`)
+## Dataset & Masalah Utama
 
-2. **Skenario 2 — Eksperimen Lanjutan / EWS (4 Fitur)**  
-   Hanya memakai 4 fitur yang berkaitan langsung dengan perilaku belajar dan intervensi dini: `StudyTimeWeekly`, `Absences`, `Tutoring`, dan `ParentalSupport`. Tujuannya menguji apakah performa klasifikasi masih cukup terjaga dengan input yang jauh lebih ringkas.
+Dataset yang saya pakai (`Student_performance_data _.csv`) punya **2.392 baris** dan **15 kolom**. Waktu dicek di awal, datanya bersih: **0 missing values**, **0 baris duplikat**, dan **0 outlier IQR** pada fitur numerik.
 
-## Hasil Pengujian (Test Set — 479 Siswa)
+Ada dua hal penting yang langsung kelihatan pas EDA dan menentukan cara saya ngolah data:
 
-Berikut hasil evaluasi pada 20% data uji untuk skema **Class Weighting** di kedua skenario (dihitung dari confusion matrix hasil running di `cm_skenario1.png` dan `cm_skenario2.png`):
+1. **Kenapa `StudentID` dan `GPA` saya buang:**
+   `StudentID` jelas cuma ID unik. Kalau `GPA`, korelasinya ke `GradeClass` sangat tinggi (Pearson `-0,7828`, Spearman `-0,8226`) dan ternyata jadi aturan pembagian kelas di **92,98% data (2.224 siswa)**. Kalau `GPA` ikut dimasukkan, model bakal "nyontek" nilai akhir (*target leakage*). Sisanya ada **7,02% data (168 siswa)** yang label `GradeClass`-nya tidak sesuai aturan ambang `GPA` (*label noise*) — ini sekaligus jadi batas wajar kenapa akurasi model tanpa `GPA` tidak akan tembus ~93%+.
+2. **Kelasnya timpang:**
+   Kelas `4 (F)` jumlahnya **1.211 siswa (50,63%)**, sedangkan kelas `0 (A)` cuma **107 siswa (4,47%)** (sekitar 11,3 : 1). Karena itu saya tidak cuma ngandelin Accuracy, tapi fokus ke **Macro F1-Score** supaya performa di kelas minoritas tetap kelihatan.
 
-| Skenario | Model | Accuracy | Precision (Macro) | Recall (Macro) | Macro F1-Score |
-| :--- | :--- | :---: | :---: | :---: | :---: |
-| **Skenario 1 (12 Fitur)** | Gaussian Naive Bayes | 0,5929 | 0,4402 | 0,4572 | 0,4399 |
-| **Skenario 1 (12 Fitur)** | **Random Forest** | **0,6785** | **0,5332** | **0,5373** | **0,5317** |
-| **Skenario 1 (12 Fitur)** | XGBoost | 0,6472 | 0,5036 | 0,4996 | 0,4966 |
-| **Skenario 2 (4 Fitur)** | Gaussian Naive Bayes | 0,6221 | 0,4804 | 0,4912 | 0,4789 |
-| **Skenario 2 (4 Fitur)** | **Random Forest** | 0,6472 | **0,5209** | **0,5331** | **0,5212** |
-| **Skenario 2 (4 Fitur)** | XGBoost | **0,6514** | 0,5083 | 0,5127 | 0,5057 |
+Data saya bagi **80% training (1.913 siswa)** dan **20% testing (479 siswa)** pakai `train_test_split` dengan `stratify=y` dan `random_state=42`.
 
-Catatan dari artefak model tersimpan:
-- Pada seleksi 5-Fold CV Skenario 1, model yang tersimpan sebagai pemenang CV (`model_terbaik_s1_cv.pkl`) adalah **XGBoost dengan Random Oversampling (`ros`)**, yang mencatat `Accuracy = 0,6660` dan `Macro F1-Score = 0,5127` di test set. Sementara di test set, **Random Forest (`class_weight='balanced'`)** (`model_terbaik_rf_s1.pkl`) masih mencetak Macro F1 tertinggi (`0,5317`).
-- Pada Skenario 2 yang hanya memakai 4 fitur, penurunan skornya sangat kecil (RF `0,5212`, XGB `0,5057`, dan GNB justru membaik ke `0,4789`). Hal ini selaras dengan grafik *feature importance* yang menunjukkan `Absences` sebagai fitur paling dominan, diikuti `StudyTimeWeekly`, `ParentalSupport`, dan `Tutoring`.
-- Di bagian akhir notebook juga tersedia simulasi EWS menggunakan `model_terbaik_xgb_s2.pkl` untuk membaca data siswa baru, menghitung probabilitas risiko kelas `F`, lalu mengelompokkan status menjadi `AMAN`, `PANTAU`, atau `INTERVENSI SEGERA`.
+<img src="images/distribusi_kelas.png" alt="Distribusi kelas target GradeClass" width="520">
 
-![Confusion Matrix Skenario 1](cm_skenario1.png)
+## Alur Pengerjaan Eksperimen
 
-![Confusion Matrix Skenario 2](cm_skenario2.png)
+1. **EDA:** cek tipe data, missing value, duplikat, sebaran nilai, outlier IQR, korelasi Spearman, dan audit hubungan `GPA` ke `GradeClass`.
+2. **Preprocessing anti-leakage:** buang `StudentID` dan `GPA`. Fitur nominal `Ethnicity` di-encode pakai `OneHotEncoder(drop='first')`, sementara `StandardScaler` dipasang khusus untuk GNB dan SMOTE (untuk RF & XGBoost non-SMOTE tidak perlu scaling).
+3. **Uji skenario imbalance:** di notebook saya bandingkan *Baseline*, *Class Weighting*, *Random Oversampling*, dan *SMOTE* lewat pembungkus `LeakFreeExperimentClassifier` supaya encoding, scaling, bobot kelas, dan resampling selalu di-fit di dalam training fold CV saja.
+4. **Tuning 5-fold Stratified CV:** cari parameter terbaik dengan `GridSearchCV(scoring='f1_macro')` di data training, baru dites sekali di 20% data testing.
+5. **Skenario 2 (4 Fitur EWS):** ngetes seberapa jauh skornya turun kalau input dipangkas jadi 4 fitur kebiasaan belajar & dukungan orang tua saja.
+6. **Packaging model & app:** pindahkan fungsi preprocessing ke [preprocessing.py](preprocessing.py), buat [train.py](train.py) untuk simpan model final ke `models/`, dan sambungkan ke [app.py](app.py).
 
-![Perbandingan Feature Importance](feature_importance.png)
+## Hasil
 
-## Struktur Berkas
+Hasil di **20% data testing (479 siswa)** untuk skema **Class Weighting** (yang paling seimbang dan konsisten dipakai di aplikasi):
 
-- `eksperimen_ai.ipynb` — Notebook utama berisi EDA (15 tahap), preprocessing, eksperimen Skenario 1 & 2, evaluasi, *error analysis*, dan simulasi EWS.
-- `Student_performance_data _.csv` — Dataset performa siswa (2.392 baris, 15 kolom).
-- `model_terbaik_rf_s1.pkl` — Model Random Forest Skenario 1 (`class_weight='balanced'`, `n_estimators=200`, `max_depth=10`, `min_samples_split=5`).
-- `model_terbaik_s1_cv.pkl` — Model pemenang CV Skenario 1 (XGBoost + `ros`, `n_estimators=200`, `max_depth=5`, `learning_rate=0,05`).
-- `model_terbaik_xgb_s2.pkl` — Model XGBoost Skenario 2 (`class_weight`, `n_estimators=100`, `max_depth=7`, `learning_rate=0,05`).
-- `distribusi_gradeclass.png`, `cm_skenario1.png`, `cm_skenario2.png`, `feature_importance.png` — Grafik hasil EDA, confusion matrix, dan feature importance.
+| Skenario | Model | 5-Fold CV F1-Macro | Accuracy | Precision (Macro) | Recall (Macro) | Macro F1-Score | ROC-AUC (OvR) |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Skenario 1 (12 Fitur)** | Gaussian Naive Bayes | 0,4606 | 0,5929 | 0,4402 | 0,4572 | 0,4399 | 0,8090 |
+| **Skenario 1 (12 Fitur)** | **Random Forest** | 0,5784 | **0,6785** | **0,5332** | **0,5373** | **0,5317** | **0,8514** |
+| **Skenario 1 (12 Fitur)** | XGBoost | **0,5942** | 0,6472 | 0,5036 | 0,4996 | 0,4966 | 0,8312 |
+| **Skenario 2 (4 Fitur EWS)** | Gaussian Naive Bayes | 0,5163 | 0,6221 | 0,4804 | 0,4912 | 0,4789 | **0,8341** |
+| **Skenario 2 (4 Fitur EWS)** | **Random Forest** | 0,5484 | 0,6472 | **0,5209** | **0,5331** | **0,5212** | 0,8248 |
+| **Skenario 2 (4 Fitur EWS)** | XGBoost | **0,5610** | **0,6514** | 0,5083 | 0,5127 | 0,5057 | 0,8166 |
+
+Dari hasil di atas, di Skenario 1 **Random Forest** paling tinggi di data testing (`Accuracy = 0,6785`, `Macro F1 = 0,5317`), walau di CV skor XGBoost sedikit lebih tinggi (`0,5942`). GNB tertinggal di Skenario 1 (`Macro F1 = 0,4399`), tapi menariknya pas fitur dikurangi jadi 4 fitur saja di Skenario 2, skor GNB justru naik ke `0,4789` karena fitur-fitur yang korelasinya lemah sudah ikut tersaring.
+
+![Perbandingan kinerja model](images/perbandingan_model.png)
+
+Confusion matrix untuk kedua skenario:
+
+![Confusion Matrix Skenario 1](images/cm_skenario1.png)
+
+![Confusion Matrix Skenario 2](images/cm_skenario2.png)
+
+Kalau dilihat dari *feature importance* Random Forest dan XGBoost, `Absences` paling mendominasi jauh, disusul `StudyTimeWeekly`, `ParentalSupport`, dan `Tutoring`. Itu sebabnya pas dipangkas ke 4 fitur di Skenario 2, performanya hampir tidak jatuh (RF masih `0,5212` dan XGBoost malah naik tipis ke `0,5057`).
+
+![Perbandingan Feature Importance](images/feature_importance.png)
 
 ## Cara Menjalankan
 
-1. Pastikan Python sudah terpasang beserta library yang dipakai di notebook:
-   ```bash
-   pip install numpy pandas matplotlib seaborn scipy scikit-learn xgboost joblib
-   ```
-2. Buka dan jalankan seluruh sel di `eksperimen_ai.ipynb` secara berurutan.
-3. Jika ingin memuat berkas `.pkl` di skrip terpisah di luar notebook, definisikan kelas `LeakFreeExperimentClassifier` di modul `__main__` terlebih dahulu sebelum memanggil `joblib.load()`, karena objek pipeline diserialisasi langsung dari notebook.
+### Notebook
+
+Buka [eksperimen_ai.ipynb](eksperimen_ai.ipynb) di Jupyter, VS Code, atau Google Colab lalu jalankan semua sel berurutan.
+
+### Aplikasi demo
+
+Sebaiknya pakai **virtual environment (venv)** biar library tidak bentrok sama Python global.
+
+**1. Buat & aktifkan venv**
+
+```bash
+python -m venv .venv
+```
+
+| OS | Perintah |
+|---|---|
+| Linux / macOS | `source .venv/bin/activate` |
+| Windows (CMD) | `.venv\Scripts\activate.bat` |
+| Windows (PowerShell) | `.venv\Scripts\Activate.ps1` |
+
+**2. Install dependency**
+
+```bash
+pip install -r requirements.txt
+```
+
+**3. Jalankan Streamlit**
+
+```bash
+streamlit run app.py
+```
+
+Setelah jalan, buka `http://localhost:8501` di browser.
+
+**4. Latih ulang model (kalau mau regenerate `.pkl` & `metrik.json`)**
+
+File model sudah ada di folder [models/](models/), jadi aplikasi bisa langsung dipakai. Kalau mau melatih ulang dari CSV:
+
+```bash
+python train.py
+```
+
+## Pakai Model di Script Lain
+
+Semua file `.pkl` sudah satu paket dengan preprocessing-nya (`LeakFreeExperimentClassifier` di [preprocessing.py](preprocessing.py)), jadi tinggal load dan kirim input yang sudah dirapikan pakai `siapkan_input_siswa`:
+
+```python
+import joblib
+from preprocessing import siapkan_input_siswa, status_ews
+
+model = joblib.load("models/random_forest.pkl")
+df_siswa = siapkan_input_siswa({
+    "Age": 17, "Gender": 1, "Ethnicity": 0, "ParentalEducation": 3,
+    "StudyTimeWeekly": 18.5, "Absences": 2, "Tutoring": 1, "ParentalSupport": 4,
+    "Extracurricular": 1, "Sports": 0, "Music": 1, "Volunteering": 0,
+})
+prediksi = int(model.predict(df_siswa)[0])
+print(prediksi, status_ews(prediksi))
+```
+
+## Struktur Repository
+
+```
+.
+├── .gitignore
+├── Student_performance_data _.csv   # dataset performa siswa (2.392 baris, 15 kolom)
+├── eksperimen_ai.ipynb              # notebook eksperimen (EDA, CV, evaluasi, EWS)
+├── app.py                           # aplikasi demo Streamlit
+├── train.py                         # script training ulang & simpan model ke models/
+├── preprocessing.py                 # definisi fitur, preprocessor, & wrapper model
+├── models/
+│   ├── gaussian_naive_bayes.pkl
+│   ├── random_forest.pkl
+│   ├── xgboost.pkl
+│   ├── xgboost_ews.pkl              # model XGBoost khusus 4 fitur EWS
+│   └── metrik.json                  # skor testing & CV untuk sidebar app.py
+├── images/
+│   ├── distribusi_kelas.png
+│   ├── perbandingan_model.png
+│   ├── cm_skenario1.png
+│   ├── cm_skenario2.png
+│   └── feature_importance.png
+├── requirements.txt
+└── README.md
+```
+
+## Library yang Dipakai
+
+Python, scikit-learn, XGBoost, pandas, NumPy, SciPy, Matplotlib, Seaborn, joblib, Streamlit, Altair.

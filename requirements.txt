@@ -1,0 +1,12 @@
+# Untuk menjalankan aplikasi (app.py), notebook (eksperimen_ai.ipynb), dan melatih ulang model (train.py).
+# Versi scikit-learn sebaiknya sama dengan versi saat menyimpan model .pkl.
+streamlit>=1.40.0
+altair>=5.0.0
+scikit-learn==1.9.1
+xgboost==3.4.1
+pandas==3.1.2
+numpy==2.3.4
+scipy==1.18.1
+joblib==1.6.0
+matplotlib==3.10.0
+seaborn==0.13.2
