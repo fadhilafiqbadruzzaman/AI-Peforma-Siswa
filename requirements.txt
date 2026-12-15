@@ -1,12 +1,32 @@
 # Untuk menjalankan aplikasi (app.py), notebook (eksperimen_ai.ipynb), dan melatih ulang model (train.py).
-# Versi scikit-learn sebaiknya sama dengan versi saat menyimpan model .pkl.
-streamlit>=1.40.0
-altair>=5.0.0
-scikit-learn==1.9.1
-xgboost==3.4.1
-pandas==3.1.2
-numpy==2.3.4
-scipy==1.18.1
-joblib==1.6.0
-matplotlib==3.10.0
-seaborn==0.13.2
+
+
+streamlit>=1.40.0       
+# Dipakai untuk membuat tampilan web aplikasi demo (app.py) supaya user bisa input data siswa dan langsung lihat hasil prediksinya di browser.
+
+altair>=5.0.0           
+# Dipakai di dalam Streamlit untuk menggambar grafik batang probabilitas prediksi dari ketiga model.
+
+scikit-learn==1.9.1    
+# Library utama machine learning di project ini. Dipakai untuk preprocessing data (OneHotEncoder, StandardScaler), validasi silang (Cross-Validation), algoritma Gaussian Naive Bayes & Random Forest, serta menghitung metrik evaluasi.
+
+xgboost==3.4.1          
+#Library khusus untuk menjalankan algoritma XGBoost yang dibandingkan dengan GNB dan Random Forest.
+
+pandas==3.1.2           
+# Dipakai untuk membaca file dataset CSV dan mengolah data dalam bentuk tabel (baris dan kolom).
+
+numpy==2.3.4           
+# Dipakai untuk perhitungan angka dan operasi array di belakang layar.
+
+scipy==1.18.1           
+# Dipakai untuk perhitungan statistik di tahap EDA, seperti menghitung korelasi Spearman.
+
+joblib==1.6.0           
+# Dipakai untuk menyimpan model yang sudah selesai dilatih ke file .pkl (di folder models/) dan memuatnya kembali saat aplikasi dijalankan.
+
+matplotlib==3.10.0      
+# Dipakai di notebook (eksperimen_ai.ipynb) untuk membuat grafik dan plot dasar.
+
+seaborn==0.13.2         
+# Pelengkap matplotlib untuk membuat visualisasi grafik yang lebih rapi, seperti heatmap Confusion Matrix dan grafik distribusi kelas.

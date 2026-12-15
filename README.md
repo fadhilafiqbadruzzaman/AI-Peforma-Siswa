@@ -139,6 +139,8 @@ print(prediksi, status_ews(prediksi))
 ├── app.py                           # aplikasi demo Streamlit
 ├── train.py                         # script training ulang & simpan model ke models/
 ├── preprocessing.py                 # definisi fitur, preprocessor, & wrapper model
+├── Docs/
+│   └── Pembagian_Tugas_Tim.pdf      # dokumen pembagian tugas kelompok
 ├── models/
 │   ├── gaussian_naive_bayes.pkl
 │   ├── random_forest.pkl
@@ -158,3 +160,15 @@ print(prediksi, status_ews(prediksi))
 ## Library yang Dipakai
 
 Python, scikit-learn, XGBoost, pandas, NumPy, SciPy, Matplotlib, Seaborn, joblib, Streamlit, Altair.
+
+## Pembagian Tugas Kelompok (5 Anggota)
+
+Project ini dikerjakan berlima oleh Kelompok 6 dengan pembagian fokus kerja dari hulu ke hilir sebagai berikut:
+
+| Anggota | Fokus Utama | Bagian yang Dikerjakan |
+| :--- | :--- | :--- |
+| **Fadhil** | **Data & EDA** | Audit `Student_performance_data _.csv` (cek *missing value*, duplikat, outlier IQR), analisis korelasi, identifikasi *target leakage* `GPA` & `StudentID`, serta bikin grafik distribusi kelas di [eksperimen_ai.ipynb](eksperimen_ai.ipynb). |
+| **Dika** | **Preprocessing & Imbalance** | Split data 80:20 (`stratify=y`), susun pipeline anti-leakage di [preprocessing.py](preprocessing.py) (`OneHotEncoder`, `StandardScaler`), serta uji perbandingan *Baseline*, *Class Weighting*, *Random Oversampling*, dan *SMOTE*. |
+| **Alif** | **Modeling & Tuning** | Implementasi dan tuning 5-Fold Stratified CV (`GridSearchCV` dengan `f1_macro`) untuk GNB, Random Forest, dan XGBoost, eksperimen Skenario 2 (4 fitur EWS), serta simpan model final lewat [train.py](train.py) ke `models/`. |
+| **Dava** | **Evaluasi & Analisis** | Hitung metrik evaluasi di data testing (Accuracy, Macro F1, Precision/Recall, ROC-AUC), analisis *Confusion Matrix* dan *Feature Importance*, lalu merangkum perbandingan hasil antar model. |
+| **Zefana** | **Aplikasi Demo & Dokumentasi** | Bangun antarmuka Streamlit di [app.py](app.py) untuk Mode 12 Fitur dan Mode EWS 4 Fitur, tes integrasi model + `requirements.txt`, serta rapikan [README.md](README.md) dan bahan presentasi. |
